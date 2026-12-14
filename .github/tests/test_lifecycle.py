@@ -472,7 +472,7 @@ class GitTests(unittest.TestCase):
                 if fail == asset.suffix:
                     raise subprocess.CalledProcessError(1, ["gh", "api"])
                 self.uploaded.append(asset.name)
-                return {"id": 456, "name": asset.name,
+                return {"id": 456, "name": asset.name.replace(" ", "."),
                         "size": asset.stat().st_size, "state": "uploaded"}
             raise AssertionError(endpoint)
         return api
@@ -635,13 +635,13 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(workflow.count("ref: ${{ github.sha }}"), 3)
         self.assertIn("group: release-publication\n  cancel-in-progress: false", workflow)
         self.assertNotIn("github.ref }}", workflow)
-        self.assertIn("needs: [version, build-windows]", workflow)
+        self.assertIn("needs: [version, build-windows, sign-windows, verify-signed-windows]", workflow)
         self.assertIn("needs: version", workflow)
         self.assertEqual(workflow.count("GH_TOKEN: ${{ github.token }}"), 2)
         self.assertIn('test "$REF_TYPE" = branch', workflow)
         gates = [
             "validate source version and publication availability",
-            "build x64", "upload windows binaries", "download windows binaries",
+            "build x64", "upload unsigned windows binary", "download signed windows binary",
             "import Developer ID certificate", "store notarytool credentials",
             "build macOS plugin (universal)", "verify universal binary",
             "merge Windows binaries into the bundle", "- name: codesign",
@@ -656,7 +656,7 @@ class WiringTests(unittest.TestCase):
                          "APPLE_DEVELOPER_ID_CERTIFICATE", "APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD",
                          "KEYCHAIN_PASSWORD", "NOTARYTOOL_APPLE_ID", "NOTARYTOOL_TEAM_ID",
                          "NOTARYTOOL_PASSWORD", "if-no-files-found: error",
-                         "windows-binaries", "runs-on: windows-latest", "runs-on: macos-latest"):
+                         "stage verified signed windows binary", "runs-on: windows-latest", "runs-on: macos-latest"):
             self.assertIn(required, workflow)
         for prohibited in ("continue-on-error", "always()", "inputs.", "softprops/",
                            "github.ref_name", "branches:", "refs/heads/master"):
